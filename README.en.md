@@ -31,7 +31,7 @@ It is a **bundle** (`dsh.bundle.patch`), so install it through the plugin manage
 1. Sidebar → **Plugins** → install box → paste a pinned git spec:
 
    ```
-   github:QuincySnow/dsh-privacy-guard#<commit-sha>
+   github:QuincySnow/dsh-privacy-guard#v0.1.0
    ```
 
    The manager runs `git ls-remote`, `pnpm add`, verifies the bundle patch, appends the name to
@@ -44,7 +44,7 @@ Other entry points:
 ```powershell
 # agent: plugin_manager install_bundle with the same spec
 # CLI:
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#<commit-sha>
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.0
 
 # offline / development (no network, no pnpm):
 node bin/privacy-guard.js install     # copy into the profile + register bundle and file: dependency

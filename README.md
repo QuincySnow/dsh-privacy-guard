@@ -105,17 +105,18 @@
 1. 侧边栏 → **插件** → 安装输入框，粘贴：
 
    ```
-   github:QuincySnow/dsh-privacy-guard#<commit-sha>
+   github:QuincySnow/dsh-privacy-guard#v0.1.0
    ```
 
-   把 `<commit-sha>` 换成仓库里最新提交的 40 位 SHA。**固定 commit** 是官方推荐的写法：
-   分支/tag 能装但管理器不会给它「更新」入口，而且上游 force-push 后你装的东西会漂。
+   `#v0.1.0` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
 
-   不想钉版本就用分支形式（可读性更好，但不可更新）：
+   ```powershell
+   git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # 取第一列
+   ```
 
-   ```
-   github:QuincySnow/dsh-privacy-guard
-   ```
+   **固定 tag 或 commit** 是官方推荐的写法：分支形式能装，但管理器不会给它「更新」入口，
+   而且上游 force-push 后你装的东西会漂。注意管理器只对「固定到完整 commit」的 git 依赖提供更新，
+   钉 tag 的想升级就重新安装新 tag。
 
 2. 管理器会依次做：`git ls-remote` 探活 → 在 profile 目录 `pnpm add` → 校验包确实声明了 bundle patch →
    写进 `package.json` 的 `dsh.profile.bundles` → 尝试热加载。失败会回滚 `package.json` 与
@@ -124,7 +125,7 @@
 
 ### 方式 B：让 agent 装
 
-在对话里说「装 `github:QuincySnow/dsh-privacy-guard#<sha>` 这个插件」，agent 用 `plugin_manager`
+在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.0` 这个插件」，agent 用 `plugin_manager`
 工具的 `install_bundle` 完成同样的流程（标准/Creator 预设默认启用该工具）。
 该操作要求 `danger-full-access` 权限或单次批准；批准不改变会话的权限模式。
 
@@ -132,7 +133,7 @@
 
 ```powershell
 # 与插件管理器共用 profile 写锁和 pnpm
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#<sha>
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.0
 ```
 
 装完仍需重启宿主（`restart-required`）。
