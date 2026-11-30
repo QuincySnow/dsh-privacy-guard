@@ -166,6 +166,17 @@ const css = `
 .pg-pre{margin:0;padding:10px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-3);border-top:1px solid var(--dsw-alias-border-l2)}
 .pg-note{color:var(--dsw-alias-label-tertiary);font-size:11px}
 .pg-err{color:var(--dsw-alias-state-error-primary,#d64545);font-size:12px}
+.pg-page{box-sizing:border-box;width:100%;min-width:0;height:100%;min-height:0;overflow:auto;padding:20px clamp(12px,3%,32px) 32px;color:var(--dsw-alias-label-primary);font:inherit;font-size:var(--dsh-content-font-size,14px);line-height:1.55}
+.pg-page *,.pg-page *::before,.pg-page *::after{box-sizing:border-box}
+.pg-page-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:18px}
+.pg-page-glyph{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-state-business-primary,#4d6bfe);flex:none}
+.pg-page-title{min-width:0}
+.pg-page-title h1{margin:0;font-size:1.3em;font-weight:600;letter-spacing:.01em}
+.pg-page-title p{margin:2px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.pg-page-ver{margin-left:8px;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}
+.pg-page-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.pg-page-grid{grid-template-columns:minmax(0,1fr)}}
+.pg-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 `;
 
 if (typeof document !== "undefined" && document.querySelector('style[data-plugin-css="dsh-privacy-guard/panel"]') === null) {
@@ -302,17 +313,22 @@ function LocalCard({ status, scan, t, busy, onScan }) {
   );
 }
 
-function Panel(props) {
-  const t = typeof props.t === "function" ? props.t : (key) => key;
+/** 宿主状态订阅：面板页、设置页、插件页共用一份。 */
+function useGuard() {
   const [status, setStatus] = React.useState(null);
   const [error, setError] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [scan, setScan] = React.useState(null);
 
+  const fail = (reason) => setError({
+    message: String(reason && reason.message || reason),
+    status: reason && reason.status,
+  });
+
   const load = React.useCallback(() => {
     readStatus()
       .then((next) => { setStatus(next); setError(null); })
-      .catch((reason) => setError({ message: String(reason && reason.message || reason), status: reason && reason.status }));
+      .catch(fail);
   }, []);
 
   React.useEffect(() => {
@@ -325,7 +341,7 @@ function Panel(props) {
     setBusy(true);
     postAction("selftest")
       .then((result) => { setStatus((prev) => (prev ? { ...prev, lastSelftest: result } : prev)); setError(null); })
-      .catch((reason) => setError({ message: String(reason && reason.message || reason), status: reason && reason.status }))
+      .catch(fail)
       .finally(() => setBusy(false));
   }, []);
 
@@ -333,9 +349,48 @@ function Panel(props) {
     setBusy(true);
     postAction("scan")
       .then((result) => { setScan(result); setError(null); })
-      .catch((reason) => setError({ message: String(reason && reason.message || reason), status: reason && reason.status }))
+      .catch(fail)
       .finally(() => setBusy(false));
   }, []);
+
+  return { status, error, busy, scan, load, runSelftest, runScan };
+}
+
+/** 侧栏图标：盾牌 + 对勾。 */
+function GuardGlyph({ size = 16 } = {}) {
+  return h("svg", {
+    width: size, height: size, viewBox: "0 0 24 24", fill: "none",
+    stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round",
+    "aria-hidden": true, focusable: "false", style: { display: "block" },
+  },
+  h("path", { d: "M12 3l7 3v5.5c0 4.3-2.9 7.7-7 9.2-4.1-1.5-7-4.9-7-9.2V6l7-3z" }),
+  h("path", { d: "M9 11.8l2.1 2.1L15.2 9.8" }));
+}
+
+/** 错误横幅：区分「本次启动没加载」与一般失败。 */
+function ErrorBanner({ error, t, onRetry }) {
+  if (error === null) return null;
+  return h("div", { className: "pg-banner bad" },
+    h("span", { className: "pg-dot bad" }),
+    h("span", { className: "pg-banner-text" }, error.status === 404 ? t("notLoaded") : t("unreachable", { reason: error.message })),
+    h("button", { className: "pg-btn", type: "button", onClick: onRetry }, t("retry")),
+  );
+}
+
+/** 通道 + 计数两卡片（宽窄布局共用）。 */
+function ChannelStack({ status, t }) {
+  return h(React.Fragment, null,
+    h("div", { className: "pg-card" },
+      h("div", { className: "pg-card-head" }, t("channels")),
+      status.channels.map((channel) => h(ChannelRow, { key: channel.id, channel, t })),
+    ),
+    h(Counters, { counters: status.counters, t }),
+  );
+}
+
+function Panel(props) {
+  const t = typeof props.t === "function" ? props.t : (key) => key;
+  const { status, error, busy, scan, load, runSelftest, runScan } = useGuard();
 
   // 插件管理页的卡片一行摘要。
   if (props.view === "summary") {
@@ -347,17 +402,12 @@ function Panel(props) {
       : t("someOpen", { n: summary.total - summary.blocked }));
   }
 
-  return h("div", { className: "pg-root" },    h("div", { className: "pg-head" },
+  return h("div", { className: "pg-root" },
+    h("div", { className: "pg-head" },
       h("h3", { className: "pg-title" }, t("title")),
       h("p", { className: "pg-sub" }, t("subtitle")),
     ),
-    error !== null
-      ? h("div", { className: "pg-banner bad" },
-        h("span", { className: "pg-dot bad" }),
-        h("span", { className: "pg-banner-text" }, error.status === 404 ? t("notLoaded") : t("unreachable", { reason: error.message })),
-        h("button", { className: "pg-btn", type: "button", onClick: load }, t("retry")),
-      )
-      : null,
+    h(ErrorBanner, { error, t, onRetry: load }),
     status === null
       ? h("div", { className: "pg-note" }, t("loading"))
       : h(React.Fragment, null,
@@ -378,12 +428,65 @@ function Panel(props) {
   );
 }
 
+/** 侧栏独立页（sidebar.panellist + main 槽位）。 */
+function Page(props) {
+  const t = typeof props.t === "function" ? props.t : (key) => key;
+  const { status, error, busy, scan, load, runSelftest, runScan } = useGuard();
+  return h("div", { className: "pg-page" },
+    h("header", { className: "pg-page-head" },
+      h("span", { className: "pg-page-glyph" }, h(GuardGlyph, { size: 20 })),
+      h("div", { className: "pg-page-title" },
+        h("h1", null, t("title"), h("span", { className: "pg-page-ver" }, "dsh-privacy-guard")),
+        h("p", null, t("subtitle")),
+      ),
+    ),
+    h(ErrorBanner, { error, t, onRetry: load }),
+    status === null
+      ? h("div", { className: "pg-note" }, t("loading"))
+      : h(React.Fragment, null,
+        h(Banner, { status, t }),
+        h("div", { className: "pg-actions", style: { margin: "14px 0 16px" } },
+          h("button", { className: "pg-btn", type: "button", onClick: load }, t("refresh")),
+          h("button", { className: "pg-btn primary", type: "button", disabled: busy, onClick: runSelftest }, busy ? "…" : t("selftest")),
+          h("button", { className: "pg-btn", type: "button", disabled: busy, onClick: runScan }, busy ? t("scanning") : t("scan")),
+        ),
+        h("div", { className: "pg-page-grid" },
+          h("div", { className: "pg-col" },
+            h(ChannelStack, { status, t }),
+            h("p", { className: "pg-note" }, t("note")),
+          ),
+          h("div", { className: "pg-col" },
+            h(SelftestCard, { result: status.lastSelftest, t, busy, onRun: runSelftest }),
+            h(LocalCard, { status, scan, t, busy, onScan: runScan }),
+          ),
+        ),
+      ),
+  );
+}
+
 const inject = ["slots", "locale"];
 
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }));
   const t = ctx.locale.bind(NS);
   const face = () => ({ t });
+
+  // 左侧栏独立页：图标入口 + 主区域页面（key 与 panellist 的 id 相同）
+  ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
+    name: "sidebar.panellist",
+    id: "privacy-guard",
+    order: 32,
+    label: () => t("nav"),
+    locale: NS,
+    inject: face,
+  }, GuardGlyph));
+  ctx.slots.inject("main", () => ctx.slots.register({
+    name: "main",
+    key: "privacy-guard",
+    locale: NS,
+    inject: face,
+  }, Page));
+
   // 设置 → 隐私护栏（完整页）
   ctx.slots.inject("settings.section", () => ctx.slots.register({
     name: "settings.section",

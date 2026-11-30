@@ -154,6 +154,15 @@ const rowSlot = registered.find((entry) => entry.options.name === 'plugins.row.c
 check('插件页挂了 bundle.config', bundleSlot?.options.key === 'dsh-privacy-guard')
 check('插件行挂了 row.config', rowSlot?.options.key === 'dsh-privacy-guard#privacy-guard')
 
+const sidebarSlot = registered.find((entry) => entry.options.name === 'sidebar.panellist')
+const mainSlot = registered.find((entry) => entry.options.name === 'main')
+check('侧栏入口已注册', sidebarSlot?.options.id === 'privacy-guard', `id=${sidebarSlot?.options.id}`)
+check('侧栏入口有顺序与本地化标签', sidebarSlot?.options.order === 32 && sidebarSlot?.options.label?.() === 'nav')
+check('侧栏入口组件是图标函数', typeof sidebarSlot?.component === 'function')
+check('主区域页面已注册', mainSlot?.options.key === 'privacy-guard')
+const page = mainSlot?.component({ t: (key) => key })
+check('主区域页面渲染整页容器', page?.props?.className === 'pg-page', page?.props?.className)
+
 // 摘要视图：无状态时给 loading，有状态时给总览
 const summaryText = section?.component({ t: (key) => key, view: 'summary' })
 check('摘要视图返回总览文本', summaryText?.children?.[0] === 'loading', JSON.stringify(summaryText))

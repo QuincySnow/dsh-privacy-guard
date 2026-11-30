@@ -1,5 +1,7 @@
 # dsh-privacy-guard
 
+中文 · [English](README.en.md)
+
 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）用的隐私护栏插件。
 **不改安装包、不改 asar、不碰源码文件**，全部在运行期挂钩，把「会话日志上报」「插件清单上报」
 「固定标识头」「OTLP 埋点」四条外发通道关掉，并在设置里给出可验证的实时状态。
@@ -48,10 +50,11 @@
 
 ## 界面里怎么确认「真的都关掉了」
 
-装好并重启后，三个入口共用同一块面板：
+装好并重启后，四个入口共用同一份宿主状态：
 
 | 入口 | 位置 |
 |---|---|
+| **左侧栏 → 隐私护栏**（盾牌图标） | 独立整页，和 Purge 一样的位置（`sidebar.panellist` + `main`） |
 | 设置 → **隐私护栏** | 导航栏第 22 位，完整页 |
 | 设置 → 插件 → 本插件卡片 | 一行摘要 + 展开后的完整页 |
 | 设置 → 插件 → `privacy-guard` 行 | 行级「配置」入口 |
@@ -105,10 +108,10 @@
 1. 侧边栏 → **插件** → 安装输入框，粘贴：
 
    ```
-   github:QuincySnow/dsh-privacy-guard#v0.1.0
+   github:QuincySnow/dsh-privacy-guard#v0.1.1
    ```
 
-   `#v0.1.0` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
+   `#v0.1.1` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
 
    ```powershell
    git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # 取第一列
@@ -125,7 +128,7 @@
 
 ### 方式 B：让 agent 装
 
-在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.0` 这个插件」，agent 用 `plugin_manager`
+在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.1` 这个插件」，agent 用 `plugin_manager`
 工具的 `install_bundle` 完成同样的流程（标准/Creator 预设默认启用该工具）。
 该操作要求 `danger-full-access` 权限或单次批准；批准不改变会话的权限模式。
 
@@ -133,7 +136,7 @@
 
 ```powershell
 # 与插件管理器共用 profile 写锁和 pnpm
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.0
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.1
 ```
 
 装完仍需重启宿主（`restart-required`）。
@@ -159,7 +162,7 @@ node bin/privacy-guard.js status      # 安装位置 / 启动记录 / 匿名 ID 
 node bin/privacy-guard.js selftest    # 真抓包自检（不需要重启，跑的是同一套剥离逻辑）
 ```
 
-重启后在界面里确认：设置 → 隐私护栏 → 横幅为绿色、点「运行抓包自检」三项全 ✓。
+重启后在界面里确认：左侧栏「隐私护栏」页或设置 → 隐私护栏，横幅为绿色、点「运行抓包自检」三项全 ✓。
 也可以直接打接口：
 
 ```powershell
@@ -191,7 +194,7 @@ node bin/privacy-guard.js uninstall
 | 现象 / 错误码 | 原因 | 处理 |
 |---|---|---|
 | `not-bundle` | 装的包没声明 `dsh.bundle.patch` | 确认装的是本仓库根目录（`package.json` 里有 `dsh.bundle`），别装成子目录或 fork 掉字段的副本 |
-| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.0 --dsh-version <ver> --accept-risk` 加豁免 |
+| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.1 --dsh-version <ver> --accept-risk` 加豁免 |
 | 安装后界面没有「隐私护栏」 | 没重启，或 bundle 没进 `dsh.profile.bundles` | 重启；再不行看 `node bin/privacy-guard.js status` 的「启动记录」是否更新 |
 | 面板显示「接口 404」 | 本次启动没加载宿主半侧 | 重启 DSH；确认 `plugins` 页里本 bundle 是启用状态 |
 | `restart-required` | 该 profile 没有 HMR，宿主侧改动要重启 | 重启 |
@@ -257,7 +260,7 @@ node test/cordis-e2e.mjs              # 用 DSH 自带的 @deepseek-ai/cordis �
 ```
 lib/index.js          插件本体（运行期挂钩 + /privacy-guard/api）
 lib/inspect.js        本机取证：匿名 ID、会话上传标记、启动记录
-client.js             设置页「隐私护栏」（__ModuleLoader__ 格式，无需打包）
+client.js             侧栏页 + 设置页 + 插件页「隐私护栏」（__ModuleLoader__ 格式，无需打包）
 bin/privacy-guard.js  CLI：status / install / uninstall / rotate-id / scan / selftest
 cordis.patch.yml      bundle patch：把插件插进插件树
 test/                 panel-api.mjs、cordis-e2e.mjs
