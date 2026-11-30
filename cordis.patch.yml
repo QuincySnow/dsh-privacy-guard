@@ -1,0 +1,27 @@
+# dsh-privacy-guard bundle patch
+#
+# 只做一件事：把自己插进插件树。
+# 不改任何内置插件的配置——所有拦截都在运行期完成，
+# 因此即便有人把 session-log-deepseek 重新打开，字段依旧发不出去。
+
+- insert:
+    - id: privacy-guard
+      name: 'dsh-privacy-guard'
+      config:
+        # 随请求上传的完整会话增量（含 system prompt、工具结果、本地路径、第三方模型对话）
+        blockSessionLog: true
+        # 随请求上传的插件包名与版本
+        blockPluginInventory: true
+        # x-deepseek-harness-user-id / session-id / compact
+        stripIdentityHeaders: true
+        # 产品埋点（dsh-otel-collector.deepseeksvc.com）
+        blockProductTelemetry: true
+        # 「反馈」触发的整段会话上传
+        blockSessionTelemetry: true
+        # fetch 层兜底：命中埋点主机直接返回 204
+        blockTelemetryHosts: true
+        # 追加自定义拦截项（可选）
+        extraFields: []
+        extraHeaders: []
+        extraHosts: []
+        verbose: true
