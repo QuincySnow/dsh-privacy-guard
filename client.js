@@ -44,6 +44,7 @@ const zh = {
   scanning: "扫描中…",
   scan: "扫描历史上传痕迹",
   channels: "通道",
+  switchNote: "设置 → 通用 →「在使用官方模型 API 时上传 Session Log」不用管：开关只决定内置插件要不要生成这个字段，而该字段的 provider 已被移出注册表——开着也不会产生、不会上传。",
   blocked: "已关闭",
   open: "未关闭",
   counters: "本次启动的拦截计数",
@@ -92,6 +93,7 @@ const en = {
   scanning: "Scanning…",
   scan: "Scan past uploads",
   channels: "Channels",
+  switchNote: "No need to touch Settings → General → \"Upload Session Log when using the official model API\": the switch only decides whether the built-in plugin builds that field, and its provider is already out of the registry — nothing is produced or uploaded either way.",
   blocked: "Closed",
   open: "Open",
   counters: "Interceptions since this launch",
@@ -166,6 +168,7 @@ const css = `
 .pg-pre{margin:0;padding:10px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-3);border-top:1px solid var(--dsw-alias-border-l2)}
 .pg-note{color:var(--dsw-alias-label-tertiary);font-size:11px}
 .pg-err{color:var(--dsw-alias-state-error-primary,#d64545);font-size:12px}
+.pg-switch-note{padding:9px 14px;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5}
 .pg-page{box-sizing:border-box;width:100%;min-width:0;height:100%;min-height:0;overflow:auto;padding:20px clamp(12px,3%,32px) 32px;color:var(--dsw-alias-label-primary);font:inherit;font-size:var(--dsh-content-font-size,14px);line-height:1.55}
 .pg-page *,.pg-page *::before,.pg-page *::after{box-sizing:border-box}
 .pg-page-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:18px}
@@ -230,7 +233,20 @@ function ChannelRow({ channel, t }) {
       h("div", { className: "pg-row-title" }, channel.title),
       h("div", { className: "pg-row-detail" }, channel.detail),
       h("div", { className: "pg-row-evidence" }, channel.evidence),
+      channel.hint ? h("div", { className: "pg-note" }, channel.hint) : null,
     ),
+  );
+}
+
+/** 通道卡：会话日志那条被关掉时，顶部直说「设置里那个开关不用管」。 */
+function ChannelsCard({ status, t }) {
+  const switchHandled = status.channels.some((channel) => channel.id === "session-log" && channel.blocked);
+  return h("div", { className: "pg-card" },
+    h("div", { className: "pg-card-head" }, t("channels")),
+    switchHandled
+      ? h("div", { className: "pg-switch-note" }, t("switchNote"))
+      : null,
+    status.channels.map((channel) => h(ChannelRow, { key: channel.id, channel, t })),
   );
 }
 
@@ -380,10 +396,7 @@ function ErrorBanner({ error, t, onRetry }) {
 /** 通道 + 计数两卡片（宽窄布局共用）。 */
 function ChannelStack({ status, t }) {
   return h(React.Fragment, null,
-    h("div", { className: "pg-card" },
-      h("div", { className: "pg-card-head" }, t("channels")),
-      status.channels.map((channel) => h(ChannelRow, { key: channel.id, channel, t })),
-    ),
+    h(ChannelsCard, { status, t }),
     h(Counters, { counters: status.counters, t }),
   );
 }
@@ -416,10 +429,7 @@ function Panel(props) {
           h("button", { className: "pg-btn", type: "button", onClick: load }, t("refresh")),
           h("button", { className: "pg-btn primary", type: "button", disabled: busy, onClick: runSelftest }, busy ? "…" : t("selftest")),
         ),
-        h("div", { className: "pg-card" },
-          h("div", { className: "pg-card-head" }, t("channels")),
-          status.channels.map((channel) => h(ChannelRow, { key: channel.id, channel, t })),
-        ),
+        h(ChannelsCard, { status, t }),
         h(Counters, { counters: status.counters, t }),
         h(SelftestCard, { result: status.lastSelftest, t, busy, onRun: runSelftest }),
         h(LocalCard, { status, scan, t, busy, onScan: runScan }),

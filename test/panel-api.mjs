@@ -69,6 +69,9 @@ check('状态包含 6 条通道', statusPayload.status?.channels?.length === 6, 
 check('全部通道判定为已关闭', statusPayload.status?.summary?.allBlocked === true,
   statusPayload.status?.channels?.filter((channel) => !channel.blocked).map((channel) => channel.id).join(',') || '无遗漏')
 check('会话日志 provider 被清除', statusPayload.status?.channels?.find((c) => c.id === 'session-log')?.blocked === true)
+const sessionLogHint = statusPayload.status?.channels?.find((c) => c.id === 'session-log')?.hint
+check('会话日志通道带上「开关不用管」说明', typeof sessionLogHint === 'string' && sessionLogHint.includes('不用管'),
+  sessionLogHint ? `${sessionLogHint.slice(0, 24)}…` : '缺失')
 check('标识头通道已接管', statusPayload.status?.channels?.find((c) => c.id === 'identity-headers')?.blocked === true)
 check('埋点出口已惰性化', statusPayload.status?.channels?.find((c) => c.id === 'product-telemetry')?.blocked === true)
 
