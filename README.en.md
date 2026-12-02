@@ -107,6 +107,12 @@ objects; one click makes them measured. The verdicts also avoid "I set a marker"
 exists, the status only counts as closed if the **replaced function** is what is actually mounted — a renamed
 method reports open instead of a fake green.
 
+There is also a **Recent real outbound requests** card: every real request passing the guard is recorded (host,
+path, whether blocked fields appeared, how many identity headers were removed) — last 20 only, never the body or
+query string, and the panel's own polling does not take a slot. Tags are `Clean` / `Fields stripped` / `Blocked`.
+That is evidence from real traffic, not the synthetic self-test. Conversely: **a request missing from the journal
+did not go through `global.fetch`** — which is exactly where these hooks do not reach.
+
 ```
 Privacy guard
 ┌ ● All 6 channels closed                       guarding since 2026/11/30 15:20:03 ┐
@@ -139,10 +145,10 @@ Privacy guard
 1. Sidebar → **Plugins** → install box, paste:
 
    ```
-   github:QuincySnow/dsh-privacy-guard#v0.1.4
+   github:QuincySnow/dsh-privacy-guard#v0.1.5
    ```
 
-   `#v0.1.4` is a pinned tag, so you get exactly that code. To follow the latest commit, use a full 40-char SHA:
+   `#v0.1.5` is a pinned tag, so you get exactly that code. To follow the latest commit, use a full 40-char SHA:
 
    ```powershell
    git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # first column
@@ -159,7 +165,7 @@ Privacy guard
 
 ### Option B: let the agent install it
 
-Say "install `github:QuincySnow/dsh-privacy-guard#v0.1.4`" in a conversation; the agent uses the
+Say "install `github:QuincySnow/dsh-privacy-guard#v0.1.5`" in a conversation; the agent uses the
 `plugin_manager` tool's `install_bundle` and runs the same pipeline (the tool is enabled in the standard and
 Creator presets). It requires `danger-full-access` or a per-call approval; approving does not change the
 session's permission mode.
@@ -168,7 +174,7 @@ session's permission mode.
 
 ```powershell
 # shares the profile write lock and pnpm with the plugin manager
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.4
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.5
 ```
 
 The host still needs a restart afterwards (`restart-required`).
@@ -228,7 +234,7 @@ Restart DSH to return to the original behavior.
 | Symptom / code | Cause | Fix |
 |---|---|---|
 | `not-bundle` | the installed package declares no `dsh.bundle.patch` | make sure you install this repo's root (`package.json` has `dsh.bundle`), not a subdirectory or a fork that dropped the field |
-| `incompatible-version` | the package's `engines.dsh` / DSH peer rejects the running DSH | upgrade/downgrade DSH, or (knowing the risk) grant an exemption with `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.4 --dsh-version <ver> --accept-risk` |
+| `incompatible-version` | the package's `engines.dsh` / DSH peer rejects the running DSH | upgrade/downgrade DSH, or (knowing the risk) grant an exemption with `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.5 --dsh-version <ver> --accept-risk` |
 | No "Privacy guard" after install | no restart, or the bundle never reached `dsh.profile.bundles` | restart; then check whether the boot record in `node bin/privacy-guard.js status` moved |
 | Panel says "endpoint 404" | the host half did not load in this run | restart DSH; confirm the bundle is enabled on the Plugins page |
 | `restart-required` | this profile has no HMR, host changes need a restart | restart |

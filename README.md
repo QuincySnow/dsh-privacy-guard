@@ -101,6 +101,11 @@
 判定本身也刻意不用「我打过标记」当证据——服务存在时必须看到**被替换后的那个函数**才算关闭，
 名字对不上就照实报未关闭，不给假绿。
 
+再加一块**「最近的真实出站请求」**：每次真实请求经过护栏时记一条（主机、路径、是否出现被拦字段、
+删了几个标识头），只留最近 20 条、不记正文、不记查询串，面板自身的轮询不占用名额。标签三态：
+`干净` / `剥离字段` / `已拦`。这是真实流量的证据，不是自检的合成请求。
+反过来说，**journal 里看不到某条请求，就说明它没经过 `global.fetch`**——那正是这套挂钩覆盖不到的地方。
+
 ```
 隐私护栏
 ┌ ● 全部 6 条通道已关闭                      接管于 2026/11/30 15:20:03 ┐
@@ -133,10 +138,10 @@
 1. 侧边栏 → **插件** → 安装输入框，粘贴：
 
    ```
-   github:QuincySnow/dsh-privacy-guard#v0.1.4
+   github:QuincySnow/dsh-privacy-guard#v0.1.5
    ```
 
-   `#v0.1.4` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
+   `#v0.1.5` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
 
    ```powershell
    git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # 取第一列
@@ -153,7 +158,7 @@
 
 ### 方式 B：让 agent 装
 
-在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.4` 这个插件」，agent 用 `plugin_manager`
+在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.5` 这个插件」，agent 用 `plugin_manager`
 工具的 `install_bundle` 完成同样的流程（标准/Creator 预设默认启用该工具）。
 该操作要求 `danger-full-access` 权限或单次批准；批准不改变会话的权限模式。
 
@@ -161,7 +166,7 @@
 
 ```powershell
 # 与插件管理器共用 profile 写锁和 pnpm
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.4
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.5
 ```
 
 装完仍需重启宿主（`restart-required`）。
@@ -219,7 +224,7 @@ node bin/privacy-guard.js uninstall
 | 现象 / 错误码 | 原因 | 处理 |
 |---|---|---|
 | `not-bundle` | 装的包没声明 `dsh.bundle.patch` | 确认装的是本仓库根目录（`package.json` 里有 `dsh.bundle`），别装成子目录或 fork 掉字段的副本 |
-| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.4 --dsh-version <ver> --accept-risk` 加豁免 |
+| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.5 --dsh-version <ver> --accept-risk` 加豁免 |
 | 安装后界面没有「隐私护栏」 | 没重启，或 bundle 没进 `dsh.profile.bundles` | 重启；再不行看 `node bin/privacy-guard.js status` 的「启动记录」是否更新 |
 | 面板显示「接口 404」 | 本次启动没加载宿主半侧 | 重启 DSH；确认 `plugins` 页里本 bundle 是启用状态 |
 | `restart-required` | 该 profile 没有 HMR，宿主侧改动要重启 | 重启 |

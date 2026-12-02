@@ -103,6 +103,13 @@ check('自检结果附带服务端实见内容', typeof selftestPayload.result?.
 const verifiedPayload = await (await fetch(`${origin}/privacy-guard/api`)).json()
 check('自检通过后 verified 变 true', verifiedPayload.status?.verified === true)
 
+// 真实出站请求日志：自检那次请求本身就要被记下来，且标记出「出现了被拦字段」
+const journal = verifiedPayload.status?.journal ?? []
+const scrubbed = journal.filter((entry) => entry.sawBlocked === true)
+check('出站请求被记入 journal', journal.length > 0, `${journal.length} 条`)
+check('journal 标记出被剥字段的请求', scrubbed.length > 0, JSON.stringify(scrubbed[0]))
+check('面板自身轮询不进 journal', journal.every((entry) => entry.path !== '/privacy-guard/api'))
+
 const scanResponse = await fetch(`${origin}/privacy-guard/api`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },

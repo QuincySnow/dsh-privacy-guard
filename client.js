@@ -46,6 +46,12 @@ const zh = {
   channels: "通道",
   verified: "已实测",
   notVerified: "未实测 · 点自检",
+  journalTitle: "最近的真实出站请求（{n} 条）",
+  journalClean: "干净",
+  journalScrubbed: "剥离字段",
+  journalBlocked: "已拦",
+  journalHeaders: "剥离标识头 {n} 个",
+  journalNote: "只记主机、路径、是否出现被拦字段、删了几个请求头——不记正文。这是真实流量，不是自检。",
   notApplicable: "不适用",
   switchNote: "设置 → 通用 →「在使用官方模型 API 时上传 Session Log」不用管：开关只决定内置插件要不要生成这个字段，而该字段的 provider 已被移出注册表——开着也不会产生、不会上传。",
   blocked: "已关闭",
@@ -98,6 +104,12 @@ const en = {
   channels: "Channels",
   verified: "Verified",
   notVerified: "Unverified · run self-test",
+  journalTitle: "Recent real outbound requests ({n})",
+  journalClean: "Clean",
+  journalScrubbed: "Fields stripped",
+  journalBlocked: "Blocked",
+  journalHeaders: "{n} identity headers stripped",
+  journalNote: "Records host, path, whether blocked fields appeared, and how many headers were removed — never the body. Real traffic, not the self-test.",
   notApplicable: "N/A",
   switchNote: "No need to touch Settings → General → \"Upload Session Log when using the official model API\": the switch only decides whether the built-in plugin builds that field, and its provider is already out of the registry — nothing is produced or uploaded either way.",
   blocked: "Closed",
@@ -414,6 +426,25 @@ function Actions({ busy, onRefresh, onSelftest, onScan, t, style }) {
   );
 }
 
+/** 真实出站请求日志：证明不是只有自检干净。 */
+function JournalCard({ journal, t }) {
+  if (!Array.isArray(journal) || journal.length === 0) return null;
+  const rows = journal.slice(-8).reverse();
+  return h("div", { className: "pg-card" },
+    h("div", { className: "pg-card-head" }, t("journalTitle", { n: journal.length })),
+    rows.map((entry, index) => h("div", { className: "pg-row", key: `${entry.at}-${index}` },
+      h("span", { className: `pg-tag ${entry.blocked ? "ok" : entry.sawBlocked ? "warn" : "ok"}` },
+        entry.blocked ? t("journalBlocked") : entry.sawBlocked ? t("journalScrubbed") : t("journalClean")),
+      h("div", { className: "pg-row-main" },
+        h("div", { className: "pg-row-title" }, `${entry.host}${entry.path}`),
+        h("div", { className: "pg-row-detail" },
+          `${new Date(entry.at).toLocaleTimeString()} · ${t("journalHeaders", { n: entry.strippedHeaders })}`),
+      ),
+    )),
+    h("div", { className: "pg-note", style: { padding: "8px 14px 12px" } }, t("journalNote")),
+  );
+}
+
 function Panel(props) {
   const t = typeof props.t === "function" ? props.t : (key) => key;
   const { status, error, busy, scan, load, runSelftest, runScan } = useGuard();
@@ -441,6 +472,7 @@ function Panel(props) {
         h(Actions, { busy, onRefresh: load, onSelftest: runSelftest, t }),
         h(ChannelsCard, { status, t }),
         h(Counters, { counters: status.counters, t }),
+        h(JournalCard, { journal: status.journal, t }),
         h(SelftestCard, { result: status.lastSelftest, t, busy, onRun: runSelftest }),
         h(LocalCard, { status, scan, t, busy, onScan: runScan }),
         h("p", { className: "pg-note" }, t("note")),
@@ -470,6 +502,7 @@ function Page(props) {
           h("div", { className: "pg-col" },
             h(ChannelsCard, { status, t }),
             h(Counters, { counters: status.counters, t }),
+            h(JournalCard, { journal: status.journal, t }),
             h("p", { className: "pg-note" }, t("note")),
           ),
           h("div", { className: "pg-col" },
