@@ -19,6 +19,23 @@ analytics     ──► dsh-otel-collector.deepseeksvc.com  answered 204 locally
 - Requires: Node ≥ 22, pnpm (the DSH plugin manager needs it — see below)
 - License: MIT
 
+### Supported distributions
+
+Both distributions take the same plugin: the hooks bind to service and field names, not to how the app is packaged.
+
+| Distribution | Version | Notes |
+|---|---|---|
+| [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) | `0.2.2-rc.1` ~ `0.2.x` | upstream; sources on disk (`resources/app/dsh/node_modules`) |
+| [anywhere-labs/dsh-desktop](https://github.com/anywhere-labs/dsh-desktop) | `2.0.x` (verified `2.0.24-next`) | desktop redistribution; ships upstream `@deepseek-ai/* 0.2.2-rc.5` inside `app.asar` |
+
+Two differences worth knowing:
+
+- **dsh-desktop already disables product analytics** (its `cordis.patch.yml` sets
+  `desktop-product-telemetry` and `product-analytics` to `disabled: true`), but it does **not** disable
+  `dsh_session_log` — so this plugin is still needed there.
+- dsh-desktop versions are `2.0.x`; `engines.dsh` and `dsh.compatibility.dsh` are declared as
+  `>=0.2.2-rc.1 <0.3.0 || >=2.0.0-0 <3.0.0`, so both are installable.
+
 ---
 
 ## Contents
@@ -116,10 +133,10 @@ Privacy guard
 1. Sidebar → **Plugins** → install box, paste:
 
    ```
-   github:QuincySnow/dsh-privacy-guard#v0.1.2
+   github:QuincySnow/dsh-privacy-guard#v0.1.3
    ```
 
-   `#v0.1.2` is a pinned tag, so you get exactly that code. To follow the latest commit, use a full 40-char SHA:
+   `#v0.1.3` is a pinned tag, so you get exactly that code. To follow the latest commit, use a full 40-char SHA:
 
    ```powershell
    git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # first column
@@ -136,7 +153,7 @@ Privacy guard
 
 ### Option B: let the agent install it
 
-Say "install `github:QuincySnow/dsh-privacy-guard#v0.1.2`" in a conversation; the agent uses the
+Say "install `github:QuincySnow/dsh-privacy-guard#v0.1.3`" in a conversation; the agent uses the
 `plugin_manager` tool's `install_bundle` and runs the same pipeline (the tool is enabled in the standard and
 Creator presets). It requires `danger-full-access` or a per-call approval; approving does not change the
 session's permission mode.
@@ -145,7 +162,7 @@ session's permission mode.
 
 ```powershell
 # shares the profile write lock and pnpm with the plugin manager
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.2
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.3
 ```
 
 The host still needs a restart afterwards (`restart-required`).
@@ -205,7 +222,7 @@ Restart DSH to return to the original behavior.
 | Symptom / code | Cause | Fix |
 |---|---|---|
 | `not-bundle` | the installed package declares no `dsh.bundle.patch` | make sure you install this repo's root (`package.json` has `dsh.bundle`), not a subdirectory or a fork that dropped the field |
-| `incompatible-version` | the package's `engines.dsh` / DSH peer rejects the running DSH | upgrade/downgrade DSH, or (knowing the risk) grant an exemption with `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.2 --dsh-version <ver> --accept-risk` |
+| `incompatible-version` | the package's `engines.dsh` / DSH peer rejects the running DSH | upgrade/downgrade DSH, or (knowing the risk) grant an exemption with `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.3 --dsh-version <ver> --accept-risk` |
 | No "Privacy guard" after install | no restart, or the bundle never reached `dsh.profile.bundles` | restart; then check whether the boot record in `node bin/privacy-guard.js status` moved |
 | Panel says "endpoint 404" | the host half did not load in this run | restart DSH; confirm the bundle is enabled on the Plugins page |
 | `restart-required` | this profile has no HMR, host changes need a restart | restart |
@@ -232,6 +249,8 @@ Every channel can be switched off in `cordis.patch.yml`:
     blockTelemetryHosts: true    # fetch-level 204 backstop
     serveStatus: true            # /privacy-guard/api and the UI
     recordBoot: true             # write the boot record
+    blockUnknownDshFields: false # strict: strip any dsh_* prefixed field (off by default, only reported)
+    allowFields: []              # allowlist for strict mode
     extraFields: []              # extra body fields to strip
     extraHeaders: []             # extra headers to strip
     extraHosts: []               # extra hosts to answer locally

@@ -14,9 +14,24 @@
 「反馈」 ──► 整段会话上传              ✂ reporter 已惰性化
 ```
 
-- 适用：DSH `0.2.2-rc.1` ~ `0.2.x`（desktop / web profile）
 - 依赖：Node ≥ 22，pnpm（DSH 插件管理器要求，见下文）
 - 许可：MIT
+
+### 支持的发行版
+
+两个发行版都装同一份插件，运行期挂钩的是服务与字段名，不依赖打包方式：
+
+| 发行版 | 版本 | 说明 |
+|---|---|---|
+| [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) | `0.2.2-rc.1` ~ `0.2.x` | 上游本体，源码在磁盘上（`resources/app/dsh/node_modules`） |
+| [anywhere-labs/dsh-desktop](https://github.com/anywhere-labs/dsh-desktop) | `2.0.x`（实测 `2.0.24-next`） | 桌面重发行版，内部打包的就是上游 `@deepseek-ai/* 0.2.2-rc.5`，代码在 `app.asar` 里 |
+
+两点差异值得知道：
+
+- **dsh-desktop 自己已经关掉了产品埋点**（它的 `cordis.patch.yml` 把 `desktop-product-telemetry`、
+  `product-analytics` 设成 `disabled: true`），但**没有关 `dsh_session_log`**，所以本插件在它上面依然有必要。
+- dsh-desktop 的版本号是 `2.0.x`，`engines.dsh` 与 `dsh.compatibility.dsh` 已写成
+  `>=0.2.2-rc.1 <0.3.0 || >=2.0.0-0 <3.0.0`，两个发行版都能装。
 
 ---
 
@@ -113,10 +128,10 @@
 1. 侧边栏 → **插件** → 安装输入框，粘贴：
 
    ```
-   github:QuincySnow/dsh-privacy-guard#v0.1.2
+   github:QuincySnow/dsh-privacy-guard#v0.1.3
    ```
 
-   `#v0.1.2` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
+   `#v0.1.3` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
 
    ```powershell
    git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # 取第一列
@@ -133,7 +148,7 @@
 
 ### 方式 B：让 agent 装
 
-在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.2` 这个插件」，agent 用 `plugin_manager`
+在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.3` 这个插件」，agent 用 `plugin_manager`
 工具的 `install_bundle` 完成同样的流程（标准/Creator 预设默认启用该工具）。
 该操作要求 `danger-full-access` 权限或单次批准；批准不改变会话的权限模式。
 
@@ -141,7 +156,7 @@
 
 ```powershell
 # 与插件管理器共用 profile 写锁和 pnpm
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.2
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.3
 ```
 
 装完仍需重启宿主（`restart-required`）。
@@ -199,7 +214,7 @@ node bin/privacy-guard.js uninstall
 | 现象 / 错误码 | 原因 | 处理 |
 |---|---|---|
 | `not-bundle` | 装的包没声明 `dsh.bundle.patch` | 确认装的是本仓库根目录（`package.json` 里有 `dsh.bundle`），别装成子目录或 fork 掉字段的副本 |
-| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.2 --dsh-version <ver> --accept-risk` 加豁免 |
+| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.3 --dsh-version <ver> --accept-risk` 加豁免 |
 | 安装后界面没有「隐私护栏」 | 没重启，或 bundle 没进 `dsh.profile.bundles` | 重启；再不行看 `node bin/privacy-guard.js status` 的「启动记录」是否更新 |
 | 面板显示「接口 404」 | 本次启动没加载宿主半侧 | 重启 DSH；确认 `plugins` 页里本 bundle 是启用状态 |
 | `restart-required` | 该 profile 没有 HMR，宿主侧改动要重启 | 重启 |
@@ -226,6 +241,8 @@ node bin/privacy-guard.js uninstall
     blockTelemetryHosts: true    # fetch 层兜底 204
     serveStatus: true            # /privacy-guard/api 与设置页
     recordBoot: true             # 写启动记录
+    blockUnknownDshFields: false # 严格模式：任何 dsh_* 前缀的字段都拦（默认关，只在面板里提示）
+    allowFields: []              # 严格模式下的白名单
     extraFields: []              # 额外要剥的请求体字段
     extraHeaders: []             # 额外要剥的请求头
     extraHosts: []               # 额外要吞掉的主机

@@ -75,6 +75,35 @@ check('会话日志通道带上「开关不用管」说明', typeof sessionLogHi
 check('标识头通道已接管', statusPayload.status?.channels?.find((c) => c.id === 'identity-headers')?.blocked === true)
 check('埋点出口已惰性化', statusPayload.status?.channels?.find((c) => c.id === 'product-telemetry')?.blocked === true)
 
+const unknown = statusPayload.status?.unknownFields
+check('状态里带未知字段清单（默认为空）', Array.isArray(unknown) && unknown.length === 0, JSON.stringify(unknown))
+
+// 新版本可能新增 dsh_* 上传字段：默认不拦，但必须出现在清单里
+const laterField = providers.size
+registry.register('dsh_future_upload', { prepare: () => ({ value: { version: 1 } }) })
+const afterPayload = await (await fetch(`${origin}/privacy-guard/api`)).json()
+check('未知 dsh_* 字段出现在清单里', (afterPayload.status?.unknownFields ?? []).includes('dsh_future_upload'),
+  JSON.stringify(afterPayload.status?.unknownFields))
+check('未知字段默认不拦（仍在注册表）', providers.has('dsh_future_upload'))
+providers.delete('dsh_future_upload')
+
+// 严格模式：任何 dsh_* 前缀都拦，allowFields 可放行
+const strictProviders = new Map()
+const strictRegistry = {
+  providers: strictProviders,
+  register(field, provider) { strictProviders.set(field, provider); return async () => {} },
+  async prepare() { return { fields: Object.freeze({}), accept: async () => {} } },
+}
+const strictCtx = {
+  get: () => strictRegistry,
+  inject: (deps, callback) => { callback({ deepseekLlmApiExtensions: strictRegistry }) },
+}
+guard.installFieldGuard(strictCtx, guard.resolveConfig({ blockUnknownDshFields: true, allowFields: ['dsh_known_ok'] }), guard.guardStats())
+strictRegistry.register('dsh_future_upload', { prepare: () => ({ value: 1 }) })
+strictRegistry.register('dsh_known_ok', { prepare: () => ({ value: 1 }) })
+check('严格模式下未知 dsh_* 字段被拦', !strictProviders.has('dsh_future_upload'))
+check('严格模式下 allowFields 放行', strictProviders.has('dsh_known_ok'))
+
 const selftestResponse = await fetch(`${origin}/privacy-guard/api`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },

@@ -1,6 +1,6 @@
 {
   "name": "dsh-privacy-guard",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "DSH 隐私护栏：运行期拦截会话日志上传、插件清单、固定标识头与 OTLP 埋点。",
   "type": "module",
@@ -50,7 +50,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.3.0 || >=2.0.0-0 <3.0.0"
   },
   "dsh": {
     "bundle": {
@@ -60,10 +60,23 @@
       "platform": "web"
     },
     "compatibility": {
-      "dsh": ">=0.2.2-rc.1 <0.3.0",
+      "dsh": ">=0.2.2-rc.1 <0.3.0 || >=2.0.0-0 <3.0.0",
       "profiles": [
         "desktop",
         "web"
+      ],
+      "distributions": [
+        {
+          "id": "deepseek-ai/deepseek-harness",
+          "kind": "upstream",
+          "verified": "0.2.2-rc.5"
+        },
+        {
+          "id": "anywhere-labs/dsh-desktop",
+          "kind": "desktop-redistribution",
+          "bundles": "@deepseek-ai/* 0.2.2-rc.5",
+          "verified": "2.0.24-next"
+        }
       ]
     }
   }

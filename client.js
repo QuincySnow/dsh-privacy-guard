@@ -44,6 +44,9 @@ const zh = {
   scanning: "扫描中…",
   scan: "扫描历史上传痕迹",
   channels: "通道",
+  notApplicable: "不适用",
+  unknownTitle: "未知 dsh_* 字段：",
+  unknownDetail: "检测到不在已知清单里的请求字段（{fields}）。打开 blockUnknownDshFields 可一并拦掉，或用 allowFields 放行。",
   switchNote: "设置 → 通用 →「在使用官方模型 API 时上传 Session Log」不用管：开关只决定内置插件要不要生成这个字段，而该字段的 provider 已被移出注册表——开着也不会产生、不会上传。",
   blocked: "已关闭",
   open: "未关闭",
@@ -93,6 +96,9 @@ const en = {
   scanning: "Scanning…",
   scan: "Scan past uploads",
   channels: "Channels",
+  notApplicable: "N/A",
+  unknownTitle: "Unknown dsh_* fields:",
+  unknownDetail: "request fields outside the known list were detected ({fields}). Enable blockUnknownDshFields to strip them, or allow them with allowFields.",
   switchNote: "No need to touch Settings → General → \"Upload Session Log when using the official model API\": the switch only decides whether the built-in plugin builds that field, and its provider is already out of the registry — nothing is produced or uploaded either way.",
   blocked: "Closed",
   open: "Open",
@@ -227,8 +233,11 @@ function Banner({ status, t }) {
 }
 
 function ChannelRow({ channel, t }) {
+  const notApplicable = channel.applicable === false;
+  const tagClass = notApplicable ? "warn" : (channel.blocked ? "ok" : "bad");
+  const tagText = notApplicable ? t("notApplicable") : (channel.blocked ? t("blocked") : t("open"));
   return h("div", { className: "pg-row" },
-    h("span", { className: `pg-tag ${channel.blocked ? "ok" : "bad"}` }, channel.blocked ? t("blocked") : t("open")),
+    h("span", { className: `pg-tag ${tagClass}` }, tagText),
     h("div", { className: "pg-row-main" },
       h("div", { className: "pg-row-title" }, channel.title),
       h("div", { className: "pg-row-detail" }, channel.detail),
@@ -240,11 +249,16 @@ function ChannelRow({ channel, t }) {
 
 /** 通道卡：会话日志那条被关掉时，顶部直说「设置里那个开关不用管」。 */
 function ChannelsCard({ status, t }) {
-  const switchHandled = status.channels.some((channel) => channel.id === "session-log" && channel.blocked);
+  const switchHandled = status.channels.some((channel) => channel.id === "session-log" && channel.blocked && channel.applicable !== false);
+  const unknown = Array.isArray(status.unknownFields) ? status.unknownFields : [];
   return h("div", { className: "pg-card" },
     h("div", { className: "pg-card-head" }, t("channels")),
     switchHandled
       ? h("div", { className: "pg-switch-note" }, t("switchNote"))
+      : null,
+    unknown.length > 0
+      ? h("div", { className: "pg-switch-note", style: { borderBottom: "1px solid var(--dsw-alias-border-l2)" } },
+        h("strong", null, t("unknownTitle")), " ", t("unknownDetail", { fields: unknown.join(", ") }))
       : null,
     status.channels.map((channel) => h(ChannelRow, { key: channel.id, channel, t })),
   );
