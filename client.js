@@ -44,9 +44,9 @@ const zh = {
   scanning: "扫描中…",
   scan: "扫描历史上传痕迹",
   channels: "通道",
+  verified: "已实测",
+  notVerified: "未实测 · 点自检",
   notApplicable: "不适用",
-  unknownTitle: "未知 dsh_* 字段：",
-  unknownDetail: "检测到不在已知清单里的请求字段（{fields}）。打开 blockUnknownDshFields 可一并拦掉，或用 allowFields 放行。",
   switchNote: "设置 → 通用 →「在使用官方模型 API 时上传 Session Log」不用管：开关只决定内置插件要不要生成这个字段，而该字段的 provider 已被移出注册表——开着也不会产生、不会上传。",
   blocked: "已关闭",
   open: "未关闭",
@@ -96,9 +96,9 @@ const en = {
   scanning: "Scanning…",
   scan: "Scan past uploads",
   channels: "Channels",
+  verified: "Verified",
+  notVerified: "Unverified · run self-test",
   notApplicable: "N/A",
-  unknownTitle: "Unknown dsh_* fields:",
-  unknownDetail: "request fields outside the known list were detected ({fields}). Enable blockUnknownDshFields to strip them, or allow them with allowFields.",
   switchNote: "No need to touch Settings → General → \"Upload Session Log when using the official model API\": the switch only decides whether the built-in plugin builds that field, and its provider is already out of the registry — nothing is produced or uploaded either way.",
   blocked: "Closed",
   open: "Open",
@@ -228,6 +228,7 @@ function Banner({ status, t }) {
   return h("div", { className: `pg-banner ${ok ? "ok" : "bad"}` },
     h("span", { className: `pg-dot ${ok ? "ok" : "bad"}` }),
     h("span", { className: "pg-banner-text" }, ok ? t("allBlocked", { n: summary.total }) : t("someOpen", { n: summary.total - summary.blocked })),
+    h("span", { className: `pg-tag ${status.verified ? "ok" : "warn"}` }, status.verified ? t("verified") : t("notVerified")),
     status.since ? h("span", { className: "pg-banner-time" }, t("since", { time: new Date(status.since).toLocaleString() })) : null,
   );
 }
@@ -250,15 +251,10 @@ function ChannelRow({ channel, t }) {
 /** 通道卡：会话日志那条被关掉时，顶部直说「设置里那个开关不用管」。 */
 function ChannelsCard({ status, t }) {
   const switchHandled = status.channels.some((channel) => channel.id === "session-log" && channel.blocked && channel.applicable !== false);
-  const unknown = Array.isArray(status.unknownFields) ? status.unknownFields : [];
   return h("div", { className: "pg-card" },
     h("div", { className: "pg-card-head" }, t("channels")),
     switchHandled
       ? h("div", { className: "pg-switch-note" }, t("switchNote"))
-      : null,
-    unknown.length > 0
-      ? h("div", { className: "pg-switch-note", style: { borderBottom: "1px solid var(--dsw-alias-border-l2)" } },
-        h("strong", null, t("unknownTitle")), " ", t("unknownDetail", { fields: unknown.join(", ") }))
       : null,
     status.channels.map((channel) => h(ChannelRow, { key: channel.id, channel, t })),
   );
@@ -408,10 +404,13 @@ function ErrorBanner({ error, t, onRetry }) {
 }
 
 /** 通道 + 计数两卡片（宽窄布局共用）。 */
-function ChannelStack({ status, t }) {
-  return h(React.Fragment, null,
-    h(ChannelsCard, { status, t }),
-    h(Counters, { counters: status.counters, t }),
+function Actions({ busy, onRefresh, onSelftest, onScan, t, style }) {
+  return h("div", { className: "pg-actions", style },
+    h("button", { className: "pg-btn", type: "button", onClick: onRefresh }, t("refresh")),
+    h("button", { className: "pg-btn primary", type: "button", disabled: busy, onClick: onSelftest }, busy ? "…" : t("selftest")),
+    onScan
+      ? h("button", { className: "pg-btn", type: "button", disabled: busy, onClick: onScan }, busy ? t("scanning") : t("scan"))
+      : null,
   );
 }
 
@@ -439,10 +438,7 @@ function Panel(props) {
       ? h("div", { className: "pg-note" }, t("loading"))
       : h(React.Fragment, null,
         h(Banner, { status, t }),
-        h("div", { className: "pg-actions" },
-          h("button", { className: "pg-btn", type: "button", onClick: load }, t("refresh")),
-          h("button", { className: "pg-btn primary", type: "button", disabled: busy, onClick: runSelftest }, busy ? "…" : t("selftest")),
-        ),
+        h(Actions, { busy, onRefresh: load, onSelftest: runSelftest, t }),
         h(ChannelsCard, { status, t }),
         h(Counters, { counters: status.counters, t }),
         h(SelftestCard, { result: status.lastSelftest, t, busy, onRun: runSelftest }),
@@ -469,14 +465,11 @@ function Page(props) {
       ? h("div", { className: "pg-note" }, t("loading"))
       : h(React.Fragment, null,
         h(Banner, { status, t }),
-        h("div", { className: "pg-actions", style: { margin: "14px 0 16px" } },
-          h("button", { className: "pg-btn", type: "button", onClick: load }, t("refresh")),
-          h("button", { className: "pg-btn primary", type: "button", disabled: busy, onClick: runSelftest }, busy ? "…" : t("selftest")),
-          h("button", { className: "pg-btn", type: "button", disabled: busy, onClick: runScan }, busy ? t("scanning") : t("scan")),
-        ),
+        h(Actions, { busy, onRefresh: load, onSelftest: runSelftest, onScan: runScan, t, style: { margin: "14px 0 16px" } }),
         h("div", { className: "pg-page-grid" },
           h("div", { className: "pg-col" },
-            h(ChannelStack, { status, t }),
+            h(ChannelsCard, { status, t }),
+            h(Counters, { counters: status.counters, t }),
             h("p", { className: "pg-note" }, t("note")),
           ),
           h("div", { className: "pg-col" },

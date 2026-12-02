@@ -96,6 +96,11 @@
 接口没挂上（本次启动没加载插件）时，面板不会假装正常，而是直接显示
 「护栏没有在这次启动里加载（接口 404）。重启 DSH 后本页才会显示实时状态」。
 
+横幅右侧还有一枚 **「已实测 / 未实测」** 标签：只有**本次启动之后真的跑过一次抓包自检并通过**才会变成
+「已实测」。未实测时六条通道照样显示状态，但那是从运行期对象推断的；点一下自检就变成实测。
+判定本身也刻意不用「我打过标记」当证据——服务存在时必须看到**被替换后的那个函数**才算关闭，
+名字对不上就照实报未关闭，不给假绿。
+
 ```
 隐私护栏
 ┌ ● 全部 6 条通道已关闭                      接管于 2026/11/30 15:20:03 ┐
@@ -128,10 +133,10 @@
 1. 侧边栏 → **插件** → 安装输入框，粘贴：
 
    ```
-   github:QuincySnow/dsh-privacy-guard#v0.1.3
+   github:QuincySnow/dsh-privacy-guard#v0.1.4
    ```
 
-   `#v0.1.3` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
+   `#v0.1.4` 是钉住的版本标签，装出来是确定的代码。想跟最新提交就换成 40 位 commit SHA：
 
    ```powershell
    git ls-remote https://github.com/QuincySnow/dsh-privacy-guard HEAD   # 取第一列
@@ -148,7 +153,7 @@
 
 ### 方式 B：让 agent 装
 
-在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.3` 这个插件」，agent 用 `plugin_manager`
+在对话里说「装 `github:QuincySnow/dsh-privacy-guard#v0.1.4` 这个插件」，agent 用 `plugin_manager`
 工具的 `install_bundle` 完成同样的流程（标准/Creator 预设默认启用该工具）。
 该操作要求 `danger-full-access` 权限或单次批准；批准不改变会话的权限模式。
 
@@ -156,7 +161,7 @@
 
 ```powershell
 # 与插件管理器共用 profile 写锁和 pnpm
-dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.3
+dsh plugin --profile desktop add github:QuincySnow/dsh-privacy-guard#v0.1.4
 ```
 
 装完仍需重启宿主（`restart-required`）。
@@ -214,7 +219,7 @@ node bin/privacy-guard.js uninstall
 | 现象 / 错误码 | 原因 | 处理 |
 |---|---|---|
 | `not-bundle` | 装的包没声明 `dsh.bundle.patch` | 确认装的是本仓库根目录（`package.json` 里有 `dsh.bundle`），别装成子目录或 fork 掉字段的副本 |
-| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.3 --dsh-version <ver> --accept-risk` 加豁免 |
+| `incompatible-version` | 包的 `engines.dsh` / DSH peer 拒绝当前 DSH 版本 | 升级/降级 DSH，或（明确知道风险时）用 `dsh plugin --profile desktop allow-version dsh-privacy-guard@0.1.4 --dsh-version <ver> --accept-risk` 加豁免 |
 | 安装后界面没有「隐私护栏」 | 没重启，或 bundle 没进 `dsh.profile.bundles` | 重启；再不行看 `node bin/privacy-guard.js status` 的「启动记录」是否更新 |
 | 面板显示「接口 404」 | 本次启动没加载宿主半侧 | 重启 DSH；确认 `plugins` 页里本 bundle 是启用状态 |
 | `restart-required` | 该 profile 没有 HMR，宿主侧改动要重启 | 重启 |
@@ -241,8 +246,6 @@ node bin/privacy-guard.js uninstall
     blockTelemetryHosts: true    # fetch 层兜底 204
     serveStatus: true            # /privacy-guard/api 与设置页
     recordBoot: true             # 写启动记录
-    blockUnknownDshFields: false # 严格模式：任何 dsh_* 前缀的字段都拦（默认关，只在面板里提示）
-    allowFields: []              # 严格模式下的白名单
     extraFields: []              # 额外要剥的请求体字段
     extraHeaders: []             # 额外要剥的请求头
     extraHosts: []               # 额外要吞掉的主机
@@ -270,6 +273,8 @@ node bin/privacy-guard.js rotate-id   # 删 ~/.dsh/.anonymous-user-id，下次�
 - **本地会话文件仍是明文**（`~/.dsh/sessions/*/session.v4.jsonl.zst`），护栏不加密本地存储。
 - **DeepSeek 联网搜索**（`dsh-web-search-deepseek`）会把查询词发给搜索接口，这是功能本身，护栏不拦。
 - 挂钩基于 service 方法名与字段名，不依赖文件布局；DSH 大版本改名时需要同步更新 `lib/index.js` 顶部常量。
+- **标识头那一条只覆盖走 `global.fetch` 的传输**。字段拦截在注册表层，与传输方式无关；
+  但如果某个构建的适配器改用 undici/`node:https` 直连，请求头会绕过护栏，而抓包自检（同样走 fetch）也测不出来。
 
 ## 开发与测试
 

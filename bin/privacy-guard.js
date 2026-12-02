@@ -109,7 +109,7 @@ function cmdStatus() {
   if (boot === null) {
     bad('没有启动记录：插件还没在 DSH 启动时加载过（重启 DSH 后生成）')
   } else if (isPidAlive(boot.pid)) {
-    ok(`护栏正在运行：pid ${boot.pid}，加载于 ${boot.at}（挂钩 ${(boot.patches || []).join(',') || '无'}）`)
+    ok(`护栏正在运行：pid ${boot.pid}，加载于 ${boot.at}`)
   } else {
     warn(`最近一次加载：${boot.at}（pid ${boot.pid} 已退出，属上一次启动）`)
   }
