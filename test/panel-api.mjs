@@ -103,12 +103,25 @@ check('自检结果附带服务端实见内容', typeof selftestPayload.result?.
 const verifiedPayload = await (await fetch(`${origin}/privacy-guard/api`)).json()
 check('自检通过后 verified 变 true', verifiedPayload.status?.verified === true)
 
-// 真实出站请求日志：自检那次请求本身就要被记下来，且标记出「出现了被拦字段」
+// 真实出站请求日志：自检那次请求本身就要被记下来，且标记出「真的删掉了字段」
 const journal = verifiedPayload.status?.journal ?? []
-const scrubbed = journal.filter((entry) => entry.sawBlocked === true)
+const scrubbed = journal.filter((entry) => entry.strippedFields > 0)
 check('出站请求被记入 journal', journal.length > 0, `${journal.length} 条`)
-check('journal 标记出被剥字段的请求', scrubbed.length > 0, JSON.stringify(scrubbed[0]))
+check('journal 记录真的被删掉的字段数', scrubbed.length > 0, JSON.stringify(scrubbed[0]))
 check('面板自身轮询不进 journal', journal.every((entry) => entry.path !== '/privacy-guard/api'))
+
+// 回归：正文里出现字段名（不是顶层键）不算剥离
+await fetch(`${origin}/privacy-guard/api`, { method: 'POST', body: '{"action":"scan"}', headers: { 'content-type': 'application/json' } })
+const talkAboutIt = await fetch('http://127.0.0.1:9/v1/probe', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ messages: [{ role: 'user', content: '帮我把 dsh_session_log 关掉' }] }),
+  signal: AbortSignal.timeout(2000),
+}).catch(() => undefined)
+const afterProbe = await (await fetch(`${origin}/privacy-guard/api`)).json()
+const probe = (afterProbe.status?.journal ?? []).find((entry) => entry.path === '/v1/probe')
+check('只在正文提到字段名不算剥离（journal 不假阳性）', probe !== undefined && probe.strippedFields === 0,
+  JSON.stringify(probe))
 
 const scanResponse = await fetch(`${origin}/privacy-guard/api`, {
   method: 'POST',

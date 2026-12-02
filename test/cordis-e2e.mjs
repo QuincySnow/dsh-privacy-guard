@@ -84,11 +84,30 @@ function findAsar() {
   return undefined
 }
 
+/** 在已安装应用里找磁盘上的 cordis（解包形态优先，比读 asar 便宜）。 */
+function findCordisOnDisk() {
+  const programs = join(homedir(), 'AppData', 'Local', 'Programs')
+  let names = []
+  try {
+    names = readdirSync(programs, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+  } catch {
+    return undefined
+  }
+  for (const name of names) {
+    for (const relative of ['resources/app/node_modules', 'resources/app/dsh/node_modules']) {
+      const candidate = join(programs, name, relative, '@deepseek-ai', 'cordis', 'lib', 'index.js')
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return undefined
+}
+
 /** 载入 cordis，必要时从 asar 里补齐依赖。 */
 async function loadCordis() {
   for (const path of [
     process.env.DSH_CORDIS,
     join(homedir(), '.dsh', 'profiles', 'desktop', 'node_modules', '@deepseek-ai', 'cordis', 'lib', 'index.js'),
+    findCordisOnDisk(),
   ]) {
     if (path && existsSync(path)) return import(pathToFileURL(path).href)
   }
